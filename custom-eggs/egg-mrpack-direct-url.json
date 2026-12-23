@@ -1,0 +1,47 @@
+{
+    "_comment": "Custom Pelican Egg for installing any Modrinth .mrpack directly from a URL (e.g. GitHub Release)",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-23T12:20:00+00:00",
+    "name": "MRPACK Direct URL",
+    "author": "custom@5neakyz.com",
+    "description": "Installs a Minecraft Fabric/Forge/NeoForge modpack directly from any .mrpack download URL (such as a GitHub Release) using mrpack-install.",
+    "features": [
+        "eula",
+        "java_version"
+    ],
+    "docker_images": {
+        "Java 21": "ghcr.io/ptero-eggs/yolks:java_21",
+        "Java 25": "ghcr.io/ptero-eggs/yolks:java_25",
+        "Java 17": "ghcr.io/ptero-eggs/yolks:java_17"
+    },
+    "file_denylist": [],
+    "startup": "java -Xms128M -Xmx{{SERVER_MEMORY}}M -Dterminal.jline=false -Dterminal.ansi=true -jar server.jar",
+    "config": {
+        "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": {\r\n            \"server-ip\": \"0.0.0.0\",\r\n            \"server-port\": \"{{server.build.default.port}}\",\r\n            \"query.port\": \"{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
+        "startup": "{\r\n    \"done\": \")! For help, type \"\r\n}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -e\n\napt-get update && apt-get install -y curl jq ca-certificates\n\necho \"Fetching latest mrpack-install binary...\"\nDL_URL=$(curl -fsSL https://api.github.com/repos/nothub/mrpack-install/releases/latest \\\n  | jq -r '.assets[] | select(.name | test(\"linux_amd64\\\\.tar\\\\.gz$\")) | .browser_download_url' | head -n 1)\n\nif [ -z \"$DL_URL\" ] || [ \"$DL_URL\" = \"null\" ]; then\n  echo \"ERROR: Could not find mrpack-install download URL.\"\n  exit 1\nfi\n\ncurl -fsSL \"$DL_URL\" | tar -xz -C /tmp mrpack-install\nchmod +x /tmp/mrpack-install\n\necho \"Installing .mrpack from: ${MRPACK_URL}\"\n/tmp/mrpack-install \"${MRPACK_URL}\" --server-dir /mnt/server --server-file server.jar\n\necho \"MRPACK installation complete!\"\n",
+            "container": "ghcr.io/ptero-eggs/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "MRPACK Download URL",
+            "description": "Direct download URL to your .mrpack file (for example, a GitHub Release asset URL).",
+            "env_variable": "MRPACK_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|url",
+            "field_type": "text"
+        }
+    ]
+}
